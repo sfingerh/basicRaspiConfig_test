@@ -12,6 +12,13 @@ import threading
 import time
 from datetime import datetime
 
+import requests
+import time
+
+HA_URL = "http://localhost:8123"
+last_ha_check = 0
+ha_online = False
+
 # ==========================================================
 # Configuration
 # ==========================================================
@@ -169,6 +176,29 @@ def send_message():
         return render_template_string(HTML_PAGE, status="Mensaje enviado ✓", led_state=led_state)
     return "Error", 400
 
+def check_home_assistant_status():
+    global ha_online, last_ha_check
+    now = time.time()
+    
+    # Chequear cada 25 segundos
+    if now - last_ha_check < 25:
+        return ha_online
+    
+    last_ha_check = now
+    
+    try:
+        response = requests.get(HA_URL, timeout=3)
+        if response.status_code == 200:
+            ha_online = True
+            oled_manager.show_message("HA Online", duration=3)
+            rgb_controller.set_color("green")
+        else:
+            ha_online = False
+    except:
+        ha_online = False
+    
+    return ha_online
+
 # ==========================================================
 # Main
 # ==========================================================
@@ -176,5 +206,16 @@ if __name__ == "__main__":
     print("🚀 Iniciando Hub Domótica...")
     setup_gpio()
     led_set("green")
+    
+    # Iniciar botón en segundo plano
     threading.Thread(target=button_task, daemon=True).start()
-    app.run(host="0.0.0.0", port=5002, debug=False)
+    
+    # Iniciar Flask en segundo plano
+    flask_thread = threading.Thread(target=lambda: app.run(host="0.0.0.0", port=5002, debug=False), daemon=True)
+    flask_thread.start()
+    
+    # Loop principal para chequear Home Assistant
+    print("📡 Monitoreando estado de Home Assistant cada 25 segundos...")
+    while True:
+        check_home_assistant_status()
+        time.sleep(25)
