@@ -9,3 +9,17 @@ frontend:
 automation: !include automations.yaml
 script: !include scripts.yaml
 scene: !include scenes.yaml
+
+# HomeKit Bridge — Fase A: solo luces (2026-09-17)
+homekit:
+  - name: HASS Bridge
+    port: 21063
+    filter:
+      include_domains:
+        - light
+
+logger:
+  default: warning
+  logs:
+    homeassistant.components.homekit.util: info
+    homeassistant.components.homekit: info
